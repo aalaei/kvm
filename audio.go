@@ -226,7 +226,8 @@ func handleAudioClient(conn net.Conn) {
 			return
 		}
 
-		if currentSession != nil {
+		session := currentSession.Load()
+		if session != nil {
 			if err := packet.Unmarshal(inboundPacket[:n]); err != nil {
 				audioLogger.Warn().Err(err).Msg("error unmarshalling audio socket packet")
 				continue
@@ -240,7 +241,7 @@ func handleAudioClient(conn net.Conn) {
 				continue
 			}
 
-			if _, err := currentSession.AudioTrack.Write(buf); err != nil {
+			if _, err := session.AudioTrack.Write(buf); err != nil {
 				audioLogger.Warn().Err(err).Msg("error writing sample")
 			}
 		}

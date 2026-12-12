@@ -56,8 +56,7 @@ import { BarsHotZones, useBarsAutoHide } from "@/layout/core/bar_autohide";
 import { useTheme } from "@/layout/contexts/ThemeContext";
 
 
-import enJSON from '../locales/en.json';
-import zhJSON from '../locales/zh.json';
+import { useApplyLanguage, useDeviceLanguageBootstrap } from "@/hooks/useLanguagePacks";
 interface LocalLoaderResp {
   authMode: "password" | "noPassword" | null;
   totpEnabled?: boolean;
@@ -1025,8 +1024,13 @@ export default function PCHome() {
     const isDisconnected = peerConnectionState === "disconnected" && !forceHttp;
 
     const isOtherSession = location.pathname.includes("other-session");
+    // The sidebar renders below the z-20 overlay layer and its card takes pointer
+    // events, so an open settings panel would be unreachable while this element is
+    // mounted. Mobile already yields to the sidebar the same way.
+    const hasActiveSidebar = sidebarView !== null;
 
     if (isOtherSession) return null;
+    if (hasActiveSidebar) return null;
     if (peerConnectionState === "connected") return null;
     if (isDisconnected) {
       return <PeerConnectionDisconnectedOverlay show={true} />;
@@ -1036,31 +1040,38 @@ export default function PCHome() {
       return (
         <ConnectionFailedOverlay show={true} setupPeerConnection={setupPeerConnection} />
       );
-    if (forceHttp) return null;
-
+    // The HTTP transport reconnects in the background, so its retry window shows
+    // the same loading overlay as a WebRTC handshake instead of a frozen frame.
     if (isPeerConnectionLoading) {
       return <LoadingConnectionOverlay show={true} text={loadingMessage} />;
     }
 
+    if (forceHttp) return null;
+
     return null;
   }, [
     connectionFailed,
+    forceHttp,
     loadingMessage,
     location.pathname,
     peerConnection,
     peerConnectionState,
     setupPeerConnection,
+    sidebarView,
   ]);
 
   const { isDark } = useTheme();
   const { barsVisible, showBars, revealBars, scheduleHideBars } = useBarsAutoHide();
 
   const language = useSettingsStore(state => state.language);
-  const { setCurrentLang } = useReactAt();
+  const applyLanguage = useApplyLanguage();
+  // The device config owns the language choice, so a browser with an empty
+  // profile still opens in the configured one.
+  useDeviceLanguageBootstrap();
   // Initialize Language
   useEffect(() => {
-    setCurrentLang(language, language === 'en' ? enJSON : zhJSON);
-  }, [language, setCurrentLang]);
+    void applyLanguage(language);
+  }, [language, applyLanguage]);
 
   return (
     <FeatureFlagProvider appVersion={appVersion}>
